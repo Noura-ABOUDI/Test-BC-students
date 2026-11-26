@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chapter 2 Quiz: Linux Explained Simply</title>
+<style>
+  :root {
+    --bg: #f5f6fa;
+    --surface: #ffffff;
+    --text: #1d2330;
+    --muted: #5b6475;
+    --accent: #2f6fdd;
+    --ok: #1e8e4e;
+    --bad: #c0392b;
+    --border: #d9dde7;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #13161d;
+      --surface: #1c2029;
+      --text: #e8ebf2;
+      --muted: #9aa3b5;
+      --accent: #6aa2ff;
+      --ok: #3dc878;
+      --bad: #ff6b5e;
+      --border: #2e3442;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: env(safe-area-inset-top, 0px) 16px env(safe-area-inset-bottom, 0px);
+  }
+  main {
+    max-width: 680px;
+    margin: 32px auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; font-size: .95rem; }
+  label.field { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type="text"], select {
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  input[type="text"] { width: 100%; font-size: 1rem; }
+  .q { margin: 26px 0; }
+  .q h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: .85rem; margin: 0 0 10px; }
+  .opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .opt:hover { border-color: var(--accent); }
+  .opt input { margin-top: 4px; }
+  .opt.correct { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .row .name { font-weight: 500; }
+  .row select { min-width: 200px; }
+  .feedback { font-size: .9rem; margin-top: 6px; color: var(--muted); }
+  .feedback.ok { color: var(--ok); }
+  .feedback.bad { color: var(--bad); }
+  button {
+    font: inherit;
+    font-weight: 600;
+    padding: 11px 20px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .error { color: var(--bad); font-size: .9rem; min-height: 1.2em; margin: 6px 0 0; }
+  .score { font-size: 2rem; font-weight: 700; margin: 8px 0; }
+  .pass { color: var(--ok); }
+  .fail { color: var(--bad); }
+  .hidden { display: none; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .note { font-size: .85rem; color: var(--muted); margin-top: 22px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chapter 2: Linux, Explained Simply</h1>
+  <p class="sub">Check yourself. Answer every question, then submit.</p>
+
+  <!-- STEP 1: Name -->
+  <section id="step-name">
+    <label class="field" for="student-name">Full name</label>
+    <input type="text" id="student-name" autocomplete="off" maxlength="80" placeholder="e.g. Ahmed Ben Salah">
+    <p class="error" id="name-error"></p>
+    <div class="actions">
+      <button id="start-btn">Start quiz</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: Quiz -->
+  <section id="step-quiz" class="hidden">
+    <form id="quiz-form" autocomplete="off" onsubmit="return false;"></form>
+    <p class="error" id="quiz-error"></p>
+    <div class="actions">
+      <button id="submit-btn">Submit answers</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: Result -->
+  <section id="step-result" class="hidden">
+    <p id="result-name"></p>
+    <div class="score" id="result-score"></div>
+    <p id="result-message"></p>
+    <p id="save-status" class="note"></p>
+    <div class="actions">
+      <button id="download-btn" class="secondary">Download my result (.txt)</button>
+    </div>
+    <p class="note">Show this result to your teacher. Your answers are not stored on this website.</p>
+  </section>
+</main>
+
+<script>
+/*
+  QUESTION TYPES
+  - "single": one correct option.           answer = index in options
+  - "multi":  several correct options.      answer = array of indices
+  - "tf":     true or false.                answer = index in options (["True","False"])
+  - "order":  put items in the right order. answer = array of item indices, in the correct order
+  - "match":  pair each left item with a right item. answer = array; answer[i] = index in rights for lefts[i]
+
+  Edit questions here. Each question is worth 1 point and must be fully correct to score it.
+*/
+const QUESTIONS = [
+  {
+    type: "single",
+    text: "Linux vs GNU/Linux: which statement is correct?",
+    options: [
+      "Linux is the kernel only; GNU/Linux is the kernel plus GNU tools, a complete OS",
+      "Linux and GNU/Linux are two different kernels",
+      "GNU/Linux is only the kernel; Linux is the full operating system",
+      "Linux is the desktop environment; GNU/Linux is the terminal"
+    ],
+    answer: 0,
+    explanation: "Linux is only the kernel. GNU/Linux is the kernel plus the GNU tools, which makes a complete OS."
+  },
+  {
+    type: "single",
+    text: "Which layer lets applications request kernel services?",
+    options: [
+      "The shell",
+      "The system call interface",
+      "The hardware",
+      "The desktop environment (GUI)"
+    ],
+    answer: 1,
+    explanation: "The system call interface is the only door to the kernel."
+  },
+  {
+    type: "single",
+    text: "Terminal vs shell: which statement is correct?",
+    options: [
+      "The terminal is the window; the shell is the program inside it that interprets commands",
+      "The shell is the window; the terminal is the program that interprets commands",
+      "They are two names for the same program",
+      "The terminal is the kernel; the shell is the hardware"
+    ],
+    answer: 0,
+    explanation: "The terminal is the window. The shell (Bash, Zsh, Fish) runs inside it and interprets your commands."
+  },
+  {
+    type: "multi",
+    text: "Which of these are GNU tools?",
+    hint: "Select all the correct answers.",
+    options: ["Bash", "GCC", "Linux kernel", "ls", "Debian", "glibc"],
+    answer: [0, 1, 3, 5],
+    explanation: "Bash, GCC, ls and glibc are GNU tools. The Linux kernel is the engine, and Debian is a distribution."
+  },
+  {
+    type: "order",
+    text: "Put the layers in order, from the top (where you are) to the bottom (the hardware).",
+    hint: "Choose the item for each position.",
+    items: ["Hardware", "Linux kernel", "System call interface", "Shell and applications"],
+    answer: [3, 2, 1, 0],
+    explanation: "Shell and applications, then the system call interface, then the Linux kernel, then the hardware."
+  },
+  {
+    type: "order",
+    text: "Put the steps of running a command in order, starting from you.",
+    hint: "Choose the item for each position.",
+    items: ["Kernel", "Shell", "You", "Terminal"],
+    answer: [2, 3, 1, 0],
+    explanation: "You, then the terminal, then the shell, then the kernel."
+  },
+  {
+    type: "tf",
+    text: "True or false: the Linux kernel has a built-in shell, so you can type commands directly into it.",
+    options: ["True", "False"],
+    answer: 1,
+    explanation: "The kernel has no shell, no commands and no apps. The shell is a separate program."
+  },
+  {
+    type: "match",
+    text: "Match each item to its category.",
+    hint: "Choose a category for each item.",
+    lefts: ["Linux kernel", "Ubuntu", "GCC", "GNOME"],
+    rights: ["Kernel", "Distribution", "GNU tool", "Desktop (GUI)"],
+    answer: [0, 1, 2, 3],
+    explanation: "The Linux kernel is the kernel. Ubuntu is a distribution. GCC is a GNU tool. GNOME is a desktop environment."
+  }
+];
+
+const PASS_MARK = 6; // out of 8 questions (75%). Change if needed.
+
+// Paste the Web app URL from Google Apps Script here (see setup instructions).
+const SHEET_URL = "PASTE_YOUR_APPS_SCRIPT_URL_HERE";
+
+// ---- Helpers ----
+const $ = id => document.getElementById(id);
+let studentName = "";
+let submitted = false;
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function setFeedback(el, ok, text) {
+  el.textContent = text;
+  el.className = "feedback " + (ok ? "ok" : "bad");
+}
+
+// ---- Rendering ----
+function renderQuiz() {
+  const form = $("quiz-form");
+  form.innerHTML = "";
+
+  QUESTIONS.forEach((q, qi) => {
+    const wrap = document.createElement("div");
+    wrap.className = "q";
+    wrap.dataset.index = qi;
+
+    const h = document.createElement("h2");
+    h.textContent = (qi + 1) + ". " + q.text;
+    wrap.appendChild(h);
+
+    if (q.hint) {
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = q.hint;
+      wrap.appendChild(p);
+    }
+
+    if (q.type === "single" || q.type === "tf" || q.type === "multi") {
+      const inputType = q.type === "multi" ? "checkbox" : "radio";
+      q.options.forEach((opt, oi) => {
+        const lab = document.createElement("label");
+        lab.className = "opt";
+        const input = document.createElement("input");
+        input.type = inputType;
+        input.name = "q" + qi;
+        input.value = oi;
+        const span = document.createElement("span");
+        span.textContent = opt;
+        lab.append(input, span);
+        wrap.appendChild(lab);
+      });
+    }
+
+    if (q.type === "order") {
+      q.answer.forEach((_, pos) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = "Position " + (pos + 1);
+        const sel = document.createElement("select");
+        sel.name = "q" + qi + "_" + pos;
+        sel.appendChild(new Option("Choose...", ""));
+        shuffle(q.items.map((_, idx) => idx)).forEach(idx => {
+          sel.appendChild(new Option(q.items[idx], idx));
+        });
+        row.append(name, sel);
+        wrap.appendChild(row);
+      });
+    }
+
+    if (q.type === "match") {
+      q.lefts.forEach((left, li) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = left;
+        const sel = document.createElement("select");
+        sel.name = "q" + qi + "_" + li;
+        sel.appendChild(new Option("Choose...", ""));
+        shuffle(q.rights.map((_, idx) => idx)).forEach(idx => {
+          sel.appendChild(new Option(q.rights[idx], idx));
+        });
+        row.append(name, sel);
+        wrap.appendChild(row);
+      });
+    }
+
+    const fb = document.createElement("div");
+    fb.className = "feedback";
+    fb.id = "fb" + qi;
+    wrap.appendChild(fb);
+
+    form.appendChild(wrap);
+  });
+}
+
+// ---- Step 1: name ----
+$("start-btn").addEventListener("click", () => {
+  const name = $("student-name").value.trim();
+  if (name.length < 3) {
+    $("name-error").textContent = "Please enter your full name.";
+    return;
+  }
+  studentName = name;
+  $("name-error").textContent = "";
+  $("step-name").classList.add("hidden");
+  $("step-quiz").classList.remove("hidden");
+  renderQuiz();
+  window.scrollTo(0, 0);
+});
+
+// ---- Grading ----
+// Returns { complete: boolean, correct: boolean }
+function gradeQuestion(q, qi) {
+  if (q.type === "single" || q.type === "tf") {
+    const checked = document.querySelector('input[name="q' + qi + '"]:checked');
+    if (!checked) return { complete: false, correct: false };
+    return { complete: true, correct: Number(checked.value) === q.answer };
+  }
+
+  if (q.type === "multi") {
+    const checked = [...document.querySelectorAll('input[name="q' + qi + '"]:checked')]
+      .map(i => Number(i.value)).sort((a, b) => a - b);
+    if (checked.length === 0) return { complete: false, correct: false };
+    const expected = q.answer.slice().sort((a, b) => a - b);
+    const correct = checked.length === expected.length && checked.every((v, i) => v === expected[i]);
+    return { complete: true, correct };
+  }
+
+  if (q.type === "order" || q.type === "match") {
+    let complete = true;
+    let correct = true;
+    q.answer.forEach((expectedIdx, pos) => {
+      const sel = document.querySelector('select[name="q' + qi + '_' + pos + '"]');
+      if (!sel || sel.value === "") { complete = false; return; }
+      if (Number(sel.value) !== expectedIdx) correct = false;
+    });
+    return { complete, correct };
+  }
+
+  return { complete: false, correct: false };
+}
+
+// Text describing the correct answer, shown after submitting
+function correctAnswerText(q) {
+  if (q.type === "single" || q.type === "tf") return "Correct answer: " + q.options[q.answer];
+  if (q.type === "multi") return "Correct answers: " + q.answer.map(i => q.options[i]).join(", ");
+  if (q.type === "order") return "Correct order: " + q.answer.map(i => q.items[i]).join(" → ");
+  if (q.type === "match") return "Correct pairs: " + q.lefts.map((l, i) => l + " = " + q.rights[q.answer[i]]).join("; ");
+  return "";
+}
+
+// ---- Step 2: submit ----
+$("submit-btn").addEventListener("click", () => {
+  if (submitted) return;
+
+  const unanswered = [];
+  const results = QUESTIONS.map((q, qi) => gradeQuestion(q, qi));
+  results.forEach((r, qi) => { if (!r.complete) unanswered.push(qi + 1); });
+
+  if (unanswered.length) {
+    $("quiz-error").textContent = "Please answer question(s): " + unanswered.join(", ");
+    return;
+  }
+
+  let score = 0;
+  QUESTIONS.forEach((q, qi) => {
+    const r = results[qi];
+    if (r.correct) score++;
+    const fb = $("fb" + qi);
+    const text = (r.correct ? "Correct. " : "Not quite. ") + q.explanation + " " + correctAnswerText(q);
+    setFeedback(fb, r.correct, text);
+
+    // Highlight options for single / tf / multi
+    if (q.type === "single" || q.type === "tf" || q.type === "multi") {
+      const block = document.querySelector('.q[data-index="' + qi + '"]');
+      block.querySelectorAll(".opt").forEach(lab => {
+        const val = Number(lab.querySelector("input").value);
+        const isCorrect = q.type === "multi" ? q.answer.includes(val) : val === q.answer;
+        if (isCorrect) lab.classList.add("correct");
+        else if (lab.querySelector("input").checked) lab.classList.add("wrong");
+      });
+    }
+  });
+
+  submitted = true;
+  $("quiz-error").textContent = "";
+  document.querySelectorAll('#quiz-form input, #quiz-form select').forEach(el => el.disabled = true);
+  $("submit-btn").disabled = true;
+
+  showResult(score);
+  sendResult(score);
+});
+
+// Sends this student's result to the Google Sheet (via Apps Script).
+// Uses "no-cors" so the browser can send it to Google; the response cannot be read,
+// so the status says "sent" rather than "confirmed".
+function sendResult(score) {
+  const status = $("save-status");
+  if (!SHEET_URL || SHEET_URL.startsWith("PASTE_")) {
+    status.textContent = "Result not sent: the results link has not been set up yet.";
+    return;
+  }
+  status.textContent = "Sending your result...";
+  const payload = {
+    name: studentName,
+    score: score,
+    total: QUESTIONS.length,
+    passed: score >= PASS_MARK
+  };
+  fetch(SHEET_URL, {
+    method: "POST",
+    mode: "no-cors",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify(payload)
+  })
+    .then(() => { status.textContent = "Your result has been sent to your teacher."; })
+    .catch(() => { status.textContent = "Could not send your result. Please download it and send the file to your teacher."; });
+}
+
+function showResult(score) {
+  const total = QUESTIONS.length;
+  const passed = score >= PASS_MARK;
+  $("result-name").textContent = "Student: " + studentName;
+  $("result-score").textContent = score + " / " + total;
+  $("result-score").className = "score " + (passed ? "pass" : "fail");
+  $("result-message").textContent = passed
+    ? "You passed. Well done."
+    : "You did not reach the pass mark (" + PASS_MARK + " of " + total + "). Review the chapter and ask your teacher for a second attempt.";
+  $("step-result").classList.remove("hidden");
+  $("step-result").dataset.score = score;
+  window.scrollTo(0, 0);
+}
+
+// ---- Download result (generated in memory, only this student's own result) ----
+$("download-btn").addEventListener("click", () => {
+  const score = Number($("step-result").dataset.score);
+  const total = QUESTIONS.length;
+  const text =
+    "Chapter 2 Quiz - Linux Explained Simply\n" +
+    "Student: " + studentName + "\n" +
+    "Date: " + new Date().toLocaleString() + "\n" +
+    "Score: " + score + " / " + total + "\n" +
+    "Result: " + (score >= PASS_MARK ? "PASS" : "FAIL") + "\n";
+  const blob = new Blob([text], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "result_" + studentName.replace(/[^a-z0-9]+/gi, "_") + ".txt";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+</script>
+</body>
+</html>
